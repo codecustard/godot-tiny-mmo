@@ -6,7 +6,7 @@ func _ready() -> void:
 	var args := CmdlineUtils.get_parsed_args()
 	var path: String = args.get("item", "res://source/common/gameplay/items/weapons/tools/pickaxe.tres")
 	var out: String = args.get("out", "res://source/continuum/exports/wooden-pickaxe.thing.json")
-	var rec := ContinuumExport.item_record(load(path), "0xccgg")
+	var rec := ContinuumExport.item_record(load(path), "slayhorizon", "0xccgg")
 	var v := ContinuumValidate.thing_record(rec)
 	print("valid=", v.ok, " errors=", v.errors)
 	if v.ok:

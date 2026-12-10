@@ -16,8 +16,9 @@ static func slug(s: String) -> String:
 	return out.trim_prefix("-").trim_suffix("-").left(64)
 
 
-## One kit Item as a thing record. `author` is a handle, never a player id.
-static func item_record(item: Item, author: String, license := "MIT") -> Dictionary:
+## One kit Item as a thing record. `author` is who made the item (a handle, never a
+## player id); `exporter` is credited in the description.
+static func item_record(item: Item, author: String, exporter: String, license := "MIT") -> Dictionary:
 	var name := String(item.item_name)
 	var kind := "item"
 	if "tool_type" in item and String(item.tool_type) != "":
@@ -25,7 +26,7 @@ static func item_record(item: Item, author: String, license := "MIT") -> Diction
 	var desc := item.description.strip_edges()
 	if desc.is_empty():
 		desc = "A %s." % name.to_lower()
-	desc += " From godot-tiny-mmo by SlayHorizon (MIT)."
+	desc += " From godot-tiny-mmo by SlayHorizon (MIT). Exported by %s." % exporter
 	var thing := {
 		"id": slug(name),
 		"is": "%s/%s" % [GAME, slug(kind)],

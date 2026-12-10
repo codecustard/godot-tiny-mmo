@@ -5,7 +5,7 @@
   "id": "wooden-pickaxe",
   "name": "Wooden Pickaxe",
   "origin": {
-    "author": "0xccgg",
+    "author": "slayhorizon",
     "game": "godot-tiny-mmo",
     "parent": null
   },
@@ -17,7 +17,7 @@
       "is": "godot-tiny-mmo/pickaxe",
       "like": "item",
       "name": "Wooden Pickaxe",
-      "description": "A solid iron-tipped pickaxe. Equip it to work ore veins. From godot-tiny-mmo by SlayHorizon (MIT).",
+      "description": "A solid iron-tipped pickaxe. Equip it to work ore veins. From godot-tiny-mmo by SlayHorizon (MIT). Exported by 0xccgg.",
       "components": {
         "holdable": {
           "value": true
@@ -28,6 +28,6 @@
   "assets": {
 
   },
-  "published": "2026-12-10T01:04:04Z",
+  "published": "2026-12-10T01:15:42Z",
   "license": "MIT"
 }
