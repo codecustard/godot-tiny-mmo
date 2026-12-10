@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://source/continuum/tools/export_item.gd" id="1"]
+
+[node name="ExportItem" type="Node"]
+script = ExtResource("1")
