@@ -22,7 +22,7 @@ func _ready() -> void:
 
 
 func _log(s: String) -> void:
-	print("[clip %5.1fs] %s" % [(Time.get_ticks_msec() - t0) / 1000.0, s])
+	print("[clip %5.1fs f=%d] %s" % [(Time.get_ticks_msec() - t0) / 1000.0, Engine.get_frames_drawn(), s])
 
 
 func _wait(sec: float) -> void:
@@ -94,6 +94,8 @@ func _run() -> void:
 	if got:
 		got.pressed.emit()
 	await _wait(1.0)
+	_log("MARK start")
+	await _wait(1.0)
 	await _shot("01_first_room")
 	await _walk("player_move_right", 1.05)
 	_log("at %s, waiting on the portal" % player.global_position)
@@ -104,12 +106,14 @@ func _run() -> void:
 	player = await _find(func(n): return n is LocalPlayer and n.is_inside_tree())
 	_log("entered %s (%s) at %s, places=%d" % [mine.name, mine.world.name, player.global_position, mine.world_layout.places.size()])
 	await _shot("02_arrival")
-	await _walk("player_move_up", 1.6)
+	await _walk("player_move_up", 0.9)
 	await _shot("03_entrance")
 	await _walk("player_move_right", 3.0)
+	await _walk("player_move_up", 1.8)
 	await _shot("04_tunnel")
 	_log("walked to %s" % player.global_position)
-	await _wait(1.0)
+	await _wait(0.5)
+	_log("MARK end")
 	_log("DONE")
 	get_tree().quit(0)
 
