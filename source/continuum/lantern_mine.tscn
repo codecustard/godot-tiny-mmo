@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://source/continuum/continuum_zone.gd" id="1_zone"]
+[ext_resource type="Resource" uid="uid://xqiyftqpcl1q" path="res://source/common/gameplay/maps/instance/instance_collection/jail.tres" id="2_back"]
+[ext_resource type="Script" uid="uid://wq8klpndipnu" path="res://source/common/network/sync/replicated_props.gd" id="3_props"]
+
+[node name="LanternMine" type="Node2D" node_paths=PackedStringArray("replicated_props_container")]
+script = ExtResource("1_zone")
+world_path = "res://source/continuum/worlds/lantern-mine.world.json"
+return_instance = ExtResource("2_back")
+return_target_id = 0
+replicated_props_container = NodePath("ReplicatedPropsContainer")
+
+[node name="ReplicatedPropsContainer" type="Node2D" parent="."]
+script = ExtResource("3_props")

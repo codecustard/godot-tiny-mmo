@@ -10,6 +10,8 @@
 [ext_resource type="Script" uid="uid://cb4eeew5u1da1" path="res://source/common/gameplay/characters/npc/interactions/dialogue_interaction.gd" id="7_31n01"]
 [ext_resource type="Script" uid="uid://ddps5vwhnf048" path="res://source/common/gameplay/characters/npc/npc_resource.gd" id="8_26gsj"]
 [ext_resource type="SpriteFrames" uid="uid://dkeeft051qhl3" path="res://source/common/gameplay/characters/sprite_frames/rogue.tres" id="9_rj7ca"]
+[ext_resource type="PackedScene" uid="uid://0m5eq6iylq26" path="res://source/common/gameplay/maps/components/interaction_areas/warper/portal/portal.tscn" id="cc_portal"]
+[ext_resource type="Resource" path="res://source/common/gameplay/maps/instance/instance_collection/continuum/lantern_mine.tres" id="cc_lantern_mine"]
 
 [sub_resource type="Resource" id="Resource_iej2c"]
 script = ExtResource("7_31n01")
@@ -69,3 +71,11 @@ npc_resource = ExtResource("6_31n01")
 position = Vector2(40, 64)
 collision_mask = 6
 npc_resource = SubResource("Resource_j8n1e")
+
+[node name="ContinuumPortal" parent="." instance=ExtResource("cc_portal")]
+position = Vector2(232, 152)
+target_instance = ExtResource("cc_lantern_mine")
+warper_id = 2
+target_id = 0
+portal_color = Color(0.95, 0.72, 0.29, 1)
+destination_label = "The Lantern Mine"

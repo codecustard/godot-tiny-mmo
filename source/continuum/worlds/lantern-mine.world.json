@@ -1,0 +1,104 @@
+{
+  "schema": "continuum.content/0",
+  "game": "continuum-examples",
+  "kind": "world",
+  "id": "lantern-mine",
+  "name": "The Lantern Mine",
+  "origin": {
+    "author": "0xccgg",
+    "parent": null,
+    "game": "continuum-examples"
+  },
+  "published": "2026-12-02T02:00:00Z",
+  "license": "CC-BY-4.0",
+  "body": {
+    "world": "continuum.world/0",
+    "vocab": "continuum.vocab/0",
+    "description": "An old mine in a hillside, lit by lanterns someone keeps refilling. Carts on rails, a deep shaft, and a cave where the rock glitters.",
+    "rating": "everyone",
+    "start": "entrance",
+    "hints": {
+      "palette": ["#3b2f2a", "#7a5a3a", "#f2b84b", "#9fb4c7", "#5fc9b8"],
+      "mood": "quiet, warm lamplight against cold rock",
+      "style": "chunky, cozy, a bit dusty"
+    },
+    "places": [
+      {
+        "id": "entrance",
+        "name": "Mine entrance",
+        "description": "A timber-framed opening in the hillside. Lanterns hang on hooks, and a rail track runs inside.",
+        "size": "medium",
+        "exits": [
+          { "to": "tunnel", "dir": "in", "description": "Follow the rails into the hill." }
+        ],
+        "things": [
+          { "id": "lanterns", "is": "light", "name": "Lanterns", "description": "Brass lanterns on iron hooks, always lit.", "count": 4, "at": { "x": 0.5, "y": 0.2 } },
+          { "id": "sign", "is": "sign", "name": "Painted sign", "description": "Faded letters: LANTERN MINE. MIND THE CARTS.", "at": { "x": 0.3, "y": 0.5 } },
+          { "id": "bench", "is": "seat", "name": "Miners' bench", "description": "A worn wooden bench by the entrance.", "at": { "x": 0.7, "y": 0.6 } }
+        ]
+      },
+      {
+        "id": "tunnel",
+        "name": "Cart tunnel",
+        "description": "A long low tunnel with rails down the middle and lanterns every few steps.",
+        "size": "large",
+        "exits": [
+          { "to": "entrance", "dir": "out", "description": "Back to daylight." },
+          { "to": "shaft", "dir": "down", "description": "A ladder down a deep shaft." },
+          { "to": "glitter-cave", "dir": "e", "description": "A side passage where the walls sparkle." }
+        ],
+        "things": [
+          { "id": "carts", "is": "lantern-mine/ore-cart", "like": "container", "name": "Ore carts", "description": "Iron carts on the rails, some half full of rock.", "count": 3, "components": { "holdable": { "value": false } } },
+          { "id": "rails", "is": "path", "name": "Rails", "description": "Two iron rails worn shiny." }
+        ]
+      },
+      {
+        "id": "shaft",
+        "name": "The deep shaft",
+        "description": "The bottom of a shaft. Water drips, and a pick leans against the wall by a seam of ore.",
+        "size": "small",
+        "exits": [
+          { "to": "tunnel", "dir": "up", "description": "Climb the ladder back up." }
+        ],
+        "things": [
+          { "id": "seam", "is": "rock", "name": "Ore seam", "description": "A dark seam in the rock, flecked with bright bits.", "table": "mine-dig" },
+          { "id": "pick", "is": "item", "name": "Pickaxe", "description": "A sturdy pickaxe anyone may borrow.", "components": { "holdable": { "value": true } } },
+          { "id": "puddle", "is": "water", "name": "Drip puddle", "description": "A cold, clear puddle under the dripping rock." }
+        ]
+      },
+      {
+        "id": "glitter-cave",
+        "name": "The glitter cave",
+        "description": "A round cave whose walls catch the lantern light in a thousand tiny points.",
+        "size": "medium",
+        "exits": [
+          { "to": "tunnel", "dir": "w", "description": "Back to the cart tunnel." }
+        ],
+        "things": [
+          { "id": "crystals", "is": "rock", "name": "Wall crystals", "description": "Small clear crystals growing out of the walls.", "count": 12 },
+          { "id": "old-miner", "is": "npc", "name": "Old miner", "description": "A cheerful old miner who refills the lanterns and likes to talk about the mine." },
+          { "id": "chest", "is": "container", "name": "Supply chest", "description": "A wooden chest with spare lantern oil." }
+        ]
+      }
+    ],
+    "doors": [
+      { "id": "arrival", "place": "entrance", "at": { "x": 0.5, "y": 0.9 }, "description": "Where visitors arrive: the path up to the entrance." },
+      { "id": "pond-path", "place": "entrance", "at": { "x": 0.05, "y": 0.8 }, "description": "A footpath down the hill toward a pond with koi.", "link": { "world": "suikoi/world:the-pond", "door": "dock-door", "description": "To the koi pond" } }
+    ],
+    "tables": {
+      "mine-dig": {
+        "roll": "continuum.roll/0",
+        "verb": "use",
+        "entries": [
+          { "weight": 50, "nothing": true, "description": "Chips of plain rock. Nothing else." },
+          { "weight": 30, "thing": { "is": "lantern-mine/copper-nugget", "like": "item", "name": "Copper nugget", "description": "A warm orange lump of copper." }, "size": { "min": 1, "max": 9, "unit": "cm" } },
+          { "weight": 15, "thing": { "is": "lantern-mine/glow-crystal", "like": "item", "name": "Glow crystal", "description": "A crystal that keeps a little of the lantern light." } },
+          { "weight": 5, "thing": { "is": "lantern-mine/lantern-opal", "like": "item", "name": "Lantern opal", "description": "A rare opal with a flame-colored heart." } }
+        ]
+      }
+    },
+    "takeout": [
+      { "from": "table:mine-dig", "description": "Keep anything you dig up." }
+    ]
+  }
+}
