@@ -1,9 +1,9 @@
 class_name ContinuumEd25519
 extends RefCounted
-## Ed25519 signature verification and SHA-512 in pure GDScript (no native crypto needed).
+## Ed25519 (RFC 8032) sign and verify, and SHA-512, in pure GDScript (no native crypto needed).
 ## Ported from TweetNaCl (public domain): field elements are 16 limbs of 16 bits, which fit
-## comfortably in GDScript's 64-bit ints. Verify only: this addon never holds private keys.
-## Slow-ish (tens of milliseconds per signature), fine for checking take-outs.
+## comfortably in GDScript's 64-bit ints. Signing is for game servers (server mode, docs/mmo.md):
+## keep the 32-byte seed on the server only, never in a client build. Speed: see docs/godot.md.
 
 const _M32 := 0xffffffff
 
@@ -42,6 +42,8 @@ const _L := [0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0
 static func verify(msg: PackedByteArray, sig: PackedByteArray, pub: PackedByteArray) -> bool:
 	if sig.size() != 64 or pub.size() != 32:
 		return false
+	if not _s_below_l(sig):
+		return false  # RFC 8032: S must be below the group order
 	var q := [_gf(), _gf(), _gf(), _gf()]
 	if not _unpackneg(q, pub):
 		return false
@@ -61,6 +63,70 @@ static func verify(msg: PackedByteArray, sig: PackedByteArray, pub: PackedByteAr
 		if t[i] != sig[i]:
 			return false
 	return true
+
+
+## The 32-byte public key for a 32-byte secret seed. Empty if the seed isn't 32 bytes.
+static func public_key(seed: PackedByteArray) -> PackedByteArray:
+	if seed.size() != 32:
+		return PackedByteArray()
+	var p := [_gf(), _gf(), _gf(), _gf()]
+	_scalarbase(p, _clamped(seed))
+	return _pack(p)
+
+
+## Sign `msg` with a 32-byte seed: a 64-byte signature. Empty if the seed isn't 32 bytes.
+## Pass the seed's public key (from public_key, computed once) to save half the work.
+static func sign(msg: PackedByteArray, seed: PackedByteArray, pub: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	if seed.size() != 32:
+		return PackedByteArray()
+	if pub.size() != 32:
+		pub = public_key(seed)
+	var d := _clamped(seed)
+	var full := sha512(seed)
+	var rin := full.slice(32, 64)
+	rin.append_array(msg)
+	var r := _to_ints(sha512(rin))
+	_reduce(r)
+	var p := [_gf(), _gf(), _gf(), _gf()]
+	_scalarbase(p, r)
+	var big_r := _pack(p)
+	var hin := big_r.duplicate()
+	hin.append_array(pub)
+	hin.append_array(msg)
+	var h := _to_ints(sha512(hin))
+	_reduce(h)
+	var x := []
+	x.resize(64)
+	x.fill(0)
+	for i in 32:
+		x[i] = r[i]
+	for i in 32:
+		for j in 32:
+			x[i + j] += h[i] * d[j]
+	var s := []
+	s.resize(32)
+	_modL(s, x)
+	var sig := big_r
+	for i in 32:
+		sig.append(s[i])
+	return sig
+
+
+static func _clamped(seed: PackedByteArray) -> Array:
+	var d := _to_ints(sha512(seed))
+	d[0] &= 248
+	d[31] &= 127
+	d[31] |= 64
+	return d
+
+
+static func _s_below_l(sig: PackedByteArray) -> bool:
+	for i in range(31, -1, -1):
+		if sig[32 + i] < _L[i]:
+			return true
+		if sig[32 + i] > _L[i]:
+			return false
+	return false
 
 
 ## SHA-512 digest (64 bytes). 64-bit words are kept as 32-bit halves, so nothing overflows.
@@ -257,19 +323,201 @@ static func _Z(o: Array, a: Array, b: Array) -> void:
 
 
 static func _M(o: Array, a: Array, b: Array) -> void:
-	var t := []
-	t.resize(31)
-	t.fill(0)
-	for i in 16:
-		var ai: int = a[i]
-		for j in 16:
-			t[i + j] += ai * b[j]
-	for i in 15:
-		t[i] += 38 * t[i + 16]
-	for i in 16:
-		o[i] = t[i]
-	_car(o)
-	_car(o)
+	# Unrolled (generated): about 3x faster than the loops in GDScript.
+	var a0: int = a[0]; var a1: int = a[1]; var a2: int = a[2]; var a3: int = a[3]; var a4: int = a[4]; var a5: int = a[5]; var a6: int = a[6]; var a7: int = a[7]
+	var a8: int = a[8]; var a9: int = a[9]; var a10: int = a[10]; var a11: int = a[11]; var a12: int = a[12]; var a13: int = a[13]; var a14: int = a[14]; var a15: int = a[15]
+	var b0: int = b[0]; var b1: int = b[1]; var b2: int = b[2]; var b3: int = b[3]; var b4: int = b[4]; var b5: int = b[5]; var b6: int = b[6]; var b7: int = b[7]
+	var b8: int = b[8]; var b9: int = b[9]; var b10: int = b[10]; var b11: int = b[11]; var b12: int = b[12]; var b13: int = b[13]; var b14: int = b[14]; var b15: int = b[15]
+	var t0: int = a0*b0
+	var t1: int = a0*b1 + a1*b0
+	var t2: int = a0*b2 + a1*b1 + a2*b0
+	var t3: int = a0*b3 + a1*b2 + a2*b1 + a3*b0
+	var t4: int = a0*b4 + a1*b3 + a2*b2 + a3*b1 + a4*b0
+	var t5: int = a0*b5 + a1*b4 + a2*b3 + a3*b2 + a4*b1 + a5*b0
+	var t6: int = a0*b6 + a1*b5 + a2*b4 + a3*b3 + a4*b2 + a5*b1 + a6*b0
+	var t7: int = a0*b7 + a1*b6 + a2*b5 + a3*b4 + a4*b3 + a5*b2 + a6*b1 + a7*b0
+	var t8: int = a0*b8 + a1*b7 + a2*b6 + a3*b5 + a4*b4 + a5*b3 + a6*b2 + a7*b1 + a8*b0
+	var t9: int = a0*b9 + a1*b8 + a2*b7 + a3*b6 + a4*b5 + a5*b4 + a6*b3 + a7*b2 + a8*b1 + a9*b0
+	var t10: int = a0*b10 + a1*b9 + a2*b8 + a3*b7 + a4*b6 + a5*b5 + a6*b4 + a7*b3 + a8*b2 + a9*b1 + a10*b0
+	var t11: int = a0*b11 + a1*b10 + a2*b9 + a3*b8 + a4*b7 + a5*b6 + a6*b5 + a7*b4 + a8*b3 + a9*b2 + a10*b1 + a11*b0
+	var t12: int = a0*b12 + a1*b11 + a2*b10 + a3*b9 + a4*b8 + a5*b7 + a6*b6 + a7*b5 + a8*b4 + a9*b3 + a10*b2 + a11*b1 + a12*b0
+	var t13: int = a0*b13 + a1*b12 + a2*b11 + a3*b10 + a4*b9 + a5*b8 + a6*b7 + a7*b6 + a8*b5 + a9*b4 + a10*b3 + a11*b2 + a12*b1 + a13*b0
+	var t14: int = a0*b14 + a1*b13 + a2*b12 + a3*b11 + a4*b10 + a5*b9 + a6*b8 + a7*b7 + a8*b6 + a9*b5 + a10*b4 + a11*b3 + a12*b2 + a13*b1 + a14*b0
+	var t15: int = a0*b15 + a1*b14 + a2*b13 + a3*b12 + a4*b11 + a5*b10 + a6*b9 + a7*b8 + a8*b7 + a9*b6 + a10*b5 + a11*b4 + a12*b3 + a13*b2 + a14*b1 + a15*b0
+	var t16: int = a1*b15 + a2*b14 + a3*b13 + a4*b12 + a5*b11 + a6*b10 + a7*b9 + a8*b8 + a9*b7 + a10*b6 + a11*b5 + a12*b4 + a13*b3 + a14*b2 + a15*b1
+	var t17: int = a2*b15 + a3*b14 + a4*b13 + a5*b12 + a6*b11 + a7*b10 + a8*b9 + a9*b8 + a10*b7 + a11*b6 + a12*b5 + a13*b4 + a14*b3 + a15*b2
+	var t18: int = a3*b15 + a4*b14 + a5*b13 + a6*b12 + a7*b11 + a8*b10 + a9*b9 + a10*b8 + a11*b7 + a12*b6 + a13*b5 + a14*b4 + a15*b3
+	var t19: int = a4*b15 + a5*b14 + a6*b13 + a7*b12 + a8*b11 + a9*b10 + a10*b9 + a11*b8 + a12*b7 + a13*b6 + a14*b5 + a15*b4
+	var t20: int = a5*b15 + a6*b14 + a7*b13 + a8*b12 + a9*b11 + a10*b10 + a11*b9 + a12*b8 + a13*b7 + a14*b6 + a15*b5
+	var t21: int = a6*b15 + a7*b14 + a8*b13 + a9*b12 + a10*b11 + a11*b10 + a12*b9 + a13*b8 + a14*b7 + a15*b6
+	var t22: int = a7*b15 + a8*b14 + a9*b13 + a10*b12 + a11*b11 + a12*b10 + a13*b9 + a14*b8 + a15*b7
+	var t23: int = a8*b15 + a9*b14 + a10*b13 + a11*b12 + a12*b11 + a13*b10 + a14*b9 + a15*b8
+	var t24: int = a9*b15 + a10*b14 + a11*b13 + a12*b12 + a13*b11 + a14*b10 + a15*b9
+	var t25: int = a10*b15 + a11*b14 + a12*b13 + a13*b12 + a14*b11 + a15*b10
+	var t26: int = a11*b15 + a12*b14 + a13*b13 + a14*b12 + a15*b11
+	var t27: int = a12*b15 + a13*b14 + a14*b13 + a15*b12
+	var t28: int = a13*b15 + a14*b14 + a15*b13
+	var t29: int = a14*b15 + a15*b14
+	var t30: int = a15*b15
+	t0 += 38 * t16
+	t1 += 38 * t17
+	t2 += 38 * t18
+	t3 += 38 * t19
+	t4 += 38 * t20
+	t5 += 38 * t21
+	t6 += 38 * t22
+	t7 += 38 * t23
+	t8 += 38 * t24
+	t9 += 38 * t25
+	t10 += 38 * t26
+	t11 += 38 * t27
+	t12 += 38 * t28
+	t13 += 38 * t29
+	t14 += 38 * t30
+	t0 += 65536
+	var c0_0: int = t0 >> 16
+	t1 += c0_0 - 1
+	t0 -= c0_0 * 65536
+	t1 += 65536
+	var c0_1: int = t1 >> 16
+	t2 += c0_1 - 1
+	t1 -= c0_1 * 65536
+	t2 += 65536
+	var c0_2: int = t2 >> 16
+	t3 += c0_2 - 1
+	t2 -= c0_2 * 65536
+	t3 += 65536
+	var c0_3: int = t3 >> 16
+	t4 += c0_3 - 1
+	t3 -= c0_3 * 65536
+	t4 += 65536
+	var c0_4: int = t4 >> 16
+	t5 += c0_4 - 1
+	t4 -= c0_4 * 65536
+	t5 += 65536
+	var c0_5: int = t5 >> 16
+	t6 += c0_5 - 1
+	t5 -= c0_5 * 65536
+	t6 += 65536
+	var c0_6: int = t6 >> 16
+	t7 += c0_6 - 1
+	t6 -= c0_6 * 65536
+	t7 += 65536
+	var c0_7: int = t7 >> 16
+	t8 += c0_7 - 1
+	t7 -= c0_7 * 65536
+	t8 += 65536
+	var c0_8: int = t8 >> 16
+	t9 += c0_8 - 1
+	t8 -= c0_8 * 65536
+	t9 += 65536
+	var c0_9: int = t9 >> 16
+	t10 += c0_9 - 1
+	t9 -= c0_9 * 65536
+	t10 += 65536
+	var c0_10: int = t10 >> 16
+	t11 += c0_10 - 1
+	t10 -= c0_10 * 65536
+	t11 += 65536
+	var c0_11: int = t11 >> 16
+	t12 += c0_11 - 1
+	t11 -= c0_11 * 65536
+	t12 += 65536
+	var c0_12: int = t12 >> 16
+	t13 += c0_12 - 1
+	t12 -= c0_12 * 65536
+	t13 += 65536
+	var c0_13: int = t13 >> 16
+	t14 += c0_13 - 1
+	t13 -= c0_13 * 65536
+	t14 += 65536
+	var c0_14: int = t14 >> 16
+	t15 += c0_14 - 1
+	t14 -= c0_14 * 65536
+	t15 += 65536
+	var c0_15: int = t15 >> 16
+	t0 += 38 * (c0_15 - 1)
+	t15 -= c0_15 * 65536
+	t0 += 65536
+	var c1_0: int = t0 >> 16
+	t1 += c1_0 - 1
+	t0 -= c1_0 * 65536
+	t1 += 65536
+	var c1_1: int = t1 >> 16
+	t2 += c1_1 - 1
+	t1 -= c1_1 * 65536
+	t2 += 65536
+	var c1_2: int = t2 >> 16
+	t3 += c1_2 - 1
+	t2 -= c1_2 * 65536
+	t3 += 65536
+	var c1_3: int = t3 >> 16
+	t4 += c1_3 - 1
+	t3 -= c1_3 * 65536
+	t4 += 65536
+	var c1_4: int = t4 >> 16
+	t5 += c1_4 - 1
+	t4 -= c1_4 * 65536
+	t5 += 65536
+	var c1_5: int = t5 >> 16
+	t6 += c1_5 - 1
+	t5 -= c1_5 * 65536
+	t6 += 65536
+	var c1_6: int = t6 >> 16
+	t7 += c1_6 - 1
+	t6 -= c1_6 * 65536
+	t7 += 65536
+	var c1_7: int = t7 >> 16
+	t8 += c1_7 - 1
+	t7 -= c1_7 * 65536
+	t8 += 65536
+	var c1_8: int = t8 >> 16
+	t9 += c1_8 - 1
+	t8 -= c1_8 * 65536
+	t9 += 65536
+	var c1_9: int = t9 >> 16
+	t10 += c1_9 - 1
+	t9 -= c1_9 * 65536
+	t10 += 65536
+	var c1_10: int = t10 >> 16
+	t11 += c1_10 - 1
+	t10 -= c1_10 * 65536
+	t11 += 65536
+	var c1_11: int = t11 >> 16
+	t12 += c1_11 - 1
+	t11 -= c1_11 * 65536
+	t12 += 65536
+	var c1_12: int = t12 >> 16
+	t13 += c1_12 - 1
+	t12 -= c1_12 * 65536
+	t13 += 65536
+	var c1_13: int = t13 >> 16
+	t14 += c1_13 - 1
+	t13 -= c1_13 * 65536
+	t14 += 65536
+	var c1_14: int = t14 >> 16
+	t15 += c1_14 - 1
+	t14 -= c1_14 * 65536
+	t15 += 65536
+	var c1_15: int = t15 >> 16
+	t0 += 38 * (c1_15 - 1)
+	t15 -= c1_15 * 65536
+	o[0] = t0
+	o[1] = t1
+	o[2] = t2
+	o[3] = t3
+	o[4] = t4
+	o[5] = t5
+	o[6] = t6
+	o[7] = t7
+	o[8] = t8
+	o[9] = t9
+	o[10] = t10
+	o[11] = t11
+	o[12] = t12
+	o[13] = t13
+	o[14] = t14
+	o[15] = t15
 
 
 static func _S(o: Array, a: Array) -> void:
@@ -357,12 +605,53 @@ static func _scalarmult(p: Array, q: Array, s: Array) -> void:
 
 
 static func _scalarbase(p: Array, s: Array) -> void:
+	# s*B from a table of k * 16^w * B (64 windows of 4 bits): 64 additions instead of a 256-step ladder.
+	# Each window's entry is picked by scanning all 16 with _sel, so the work doesn't depend on the secret.
+	var table := _base_table()
+	_fset(p[0], _gf())
+	_fset(p[1], _gf([1]))
+	_fset(p[2], _gf([1]))
+	_fset(p[3], _gf())
 	var q := [_gf(), _gf(), _gf(), _gf()]
-	_fset(q[0], _X)
-	_fset(q[1], _Y)
-	_fset(q[2], _gf([1]))
-	_M(q[3], _X, _Y)
-	_scalarmult(p, q, s)
+	for w in 64:
+		var nib: int = (s[w >> 1] >> (4 * (w & 1))) & 15
+		var row: Array = table[w]
+		for c in 4:
+			_fset(q[c], row[0][c])
+		for k in range(1, 16):
+			var mask := -1 if k == nib else 0
+			var src: Array = row[k]
+			for c in 4:
+				var a: Array = q[c]
+				var b: Array = src[c]
+				for i in 16:
+					a[i] ^= mask & (a[i] ^ b[i])
+		_add(p, q)
+
+
+static var _table: Array = []
+
+## Built once (a few hundred ms on first use), then reused by every sign and public_key.
+static func _base_table() -> Array:
+	if not _table.is_empty():
+		return _table
+	var base := [_gf(), _gf(), _gf(), _gf()]
+	_fset(base[0], _X)
+	_fset(base[1], _Y)
+	_fset(base[2], _gf([1]))
+	_M(base[3], _X, _Y)
+	for w in 64:
+		var row := []
+		row.append([_gf(), _gf([1]), _gf([1]), _gf()])
+		for k in range(1, 16):
+			var e := [(row[k - 1][0] as Array).duplicate(), (row[k - 1][1] as Array).duplicate(), (row[k - 1][2] as Array).duplicate(), (row[k - 1][3] as Array).duplicate()]
+			_add(e, base)
+			row.append(e)
+		_table.append(row)
+		var nb := [(row[15][0] as Array).duplicate(), (row[15][1] as Array).duplicate(), (row[15][2] as Array).duplicate(), (row[15][3] as Array).duplicate()]
+		_add(nb, base)
+		base = nb
+	return _table
 
 
 static func _modL(r: Array, x: Array) -> void:

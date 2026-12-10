@@ -10,4 +10,6 @@ if r.ok:
 
 Install: copy this folder to `res://addons/continuum/` and enable **Continuum** under Project Settings → Plugins.
 
+Game servers can also join a shared place (server mode): `ContinuumServer` and `ContinuumEd25519.sign`, pure GDScript; see `godot/examples/shared_place_server.gd`.
+
 Full guide: [docs/godot.md](https://github.com/codecustard/continuum/blob/main/docs/godot.md). License: MIT.
