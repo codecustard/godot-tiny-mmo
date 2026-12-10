@@ -114,6 +114,43 @@ func _run() -> void:
 	_log("walked to %s" % player.global_position)
 	await _wait(0.5)
 	_log("MARK end")
+	var hold := float(CmdlineUtils.get_parsed_args().get("hold", "0"))
+	var args := CmdlineUtils.get_parsed_args()
+	if args.has("meet"):
+		# Shared-place clip: walk to the middle of the tunnel floor, tell the other side, stroll.
+		await _walk("player_move_down", 3.5)
+		await _walk("player_move_right", 1.6)
+		_log("MARK meet at %s" % player.global_position)
+		var f := FileAccess.open(args.get("ready-file", "/tmp/kit_ready"), FileAccess.WRITE)
+		f.store_string("ready")
+		f.close()
+		await _wait(7.0)
+		for step in [["player_move_right", 0.9], ["player_move_left", 0.5], ["player_move_left", 0.9], ["player_move_right", 0.6]]:
+			await _walk(step[0], step[1])
+			await _wait(2.2)
+		_log("MARK meet-end")
+		# Leave the shared room by the corridor to the entrance; the other game sees us go.
+		await _walk("player_move_up", 1.6)
+		await _walk("player_move_left", 2.6)
+		_log("MARK out of the room at %s" % player.global_position)
+		await _wait(5.0)
+	if hold > 0.0:
+		# Shared-place test: stay in the cart tunnel, stroll a little, then leave it.
+		var t := 0.0
+		var k := 0
+		while t < hold:
+			await _walk("player_move_right" if k % 2 == 0 else "player_move_left", 1.2)
+			await _wait(1.8)
+			t += 3.0
+			k += 1
+			var vis := _search(get_tree().root, func(n): return n is ContinuumVisitor and n.visible)
+			_log("hold %.0fs at %s, visitor=%s" % [t, player.global_position, vis.display_name if vis else "none"])
+			await _shot("hold_%02d" % k)
+		_log("MARK leave")
+		await _walk("player_move_down", 1.5)
+		await _wait(3.0)
+		_log("left the tunnel at %s" % player.global_position)
+		await _shot("left")
 	_log("DONE")
 	get_tree().quit(0)
 

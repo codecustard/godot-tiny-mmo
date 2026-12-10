@@ -31,6 +31,11 @@ const CORRIDOR := 1
 ## Where the way out leads, and which warper id there to land on.
 @export var return_instance: InstanceResource
 @export var return_target_id: int = 0
+## The room shared with other games when the world server runs a ContinuumBridge.
+@export var shared_room: String = "tunnel"
+
+## Visitor figures from other games, at most this many at once.
+const VISITOR_SLOTS := 8
 
 var world: Dictionary
 var world_layout: Dictionary
@@ -49,6 +54,40 @@ func _enter_tree() -> void:
 	world = v.record
 	world_layout = ContinuumLayout.layout(world)
 	_build()
+	_add_visitor_slots()
+
+
+func _ready() -> void:
+	super._ready()
+	if Engine.is_editor_hint() or world.is_empty() or not GameMode.is_world_server():
+		return
+	var cfg := ContinuumBridge.from_cmdline()
+	if cfg.is_empty():
+		return
+	var bridge := ContinuumBridge.new()
+	bridge.name = "ContinuumBridge"
+	add_child(bridge)
+	if not bridge.setup(self, cfg, _visitor_slots):
+		bridge.queue_free()
+
+
+var _visitor_slots: Array = []
+
+
+## Fixed visitor slots as static props of the kit's ReplicatedPropsContainer, so the
+## kit's own prop sync carries them to clients (same ids on server and client).
+func _add_visitor_slots() -> void:
+	var c: ReplicatedPropsContainer = get_node_or_null("ReplicatedPropsContainer")
+	if c == null:
+		return
+	var next_id := c.id_to_node.size()
+	for i in VISITOR_SLOTS:
+		var v := ContinuumVisitor.new()
+		v.name = "Visitor%d" % i
+		c.add_child(v)
+		c.id_to_node[next_id + i] = v
+		c.node_to_id[v] = next_id + i
+		_visitor_slots.append(v)
 
 
 func _px(c: Dictionary) -> Vector2:

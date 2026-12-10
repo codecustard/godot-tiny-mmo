@@ -6,6 +6,7 @@
 script = ExtResource("1_script")
 instance_name = &"lantern_mine"
 map_path = "res://source/continuum/lantern_mine.tscn"
+load_at_startup = true
 zone_title = "The Lantern Mine"
 show_discovery = true
 metadata/_custom_type_script = "uid://deqjrbn7hm53u"
