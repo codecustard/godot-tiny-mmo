@@ -100,12 +100,9 @@ static func verify_witness_of(rec, trusted: Array = []) -> Dictionary:
 	return verify_witness(d.witness, fact, trusted)
 
 
-## Decode base64url (no padding needed). Empty on bad input.
+## Decode base64url. Same as ContinuumServer.b64url_decode (kept so older code works).
 static func b64url(s: String) -> PackedByteArray:
-	var t := s.replace("-", "+").replace("_", "/")
-	while t.length() % 4 != 0:
-		t += "="
-	return Marshalls.base64_to_raw(t)
+	return ContinuumServer.b64url_decode(s)
 
 
 static func _r(ok: bool, checked: bool, reason: String) -> Dictionary:

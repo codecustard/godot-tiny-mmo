@@ -6,9 +6,11 @@
   "name": "Wooden Pickaxe",
   "origin": {
     "author": "slayhorizon",
-    "game": "godot-tiny-mmo",
-    "parent": null
+    "parent": null,
+    "game": "godot-tiny-mmo"
   },
+  "published": "2026-12-11T21:55:02Z",
+  "license": "MIT",
   "body": {
     "vocab": "continuum.vocab/0",
     "rating": "everyone",
@@ -24,10 +26,5 @@
         }
       }
     }
-  },
-  "assets": {
-
-  },
-  "published": "2026-12-10T01:15:42Z",
-  "license": "MIT"
+  }
 }

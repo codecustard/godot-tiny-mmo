@@ -9,7 +9,6 @@ extends Map
 ##
 ## Text in the record is other people's writing: shown escaped and capped, never run.
 
-const ContinuumApi := preload("res://addons/continuum/continuum.gd")
 const TILESET := preload("res://source/common/gameplay/maps/tilesets/dungeon_tileset.tres")
 const WARPER := preload("res://source/common/gameplay/maps/components/interaction_areas/warper/warper.tscn")
 const PROPS := preload("res://assets/sprites/environment/dungeon_prison/props.png")
@@ -52,7 +51,7 @@ func _enter_tree() -> void:
 		push_error("ContinuumZone: %s is not a valid world (%s)" % [world_path, load_error])
 		return
 	world = v.record
-	world_layout = ContinuumLayout.layout(world)
+	world_layout = ContinuumLayout.of(world)
 	_build()
 	_add_visitor_slots()
 
@@ -150,7 +149,7 @@ func _build() -> void:
 	for p in world.body.places:
 		by_place[p.id] = p
 	for r in world_layout.places:
-		var lbl := _label(ContinuumApi.safe_text(by_place[r.place].get("name", r.place), 40), 8, Color(1, 0.93, 0.8))
+		var lbl := _label(ContinuumRecords.safe_text(by_place[r.place].get("name", r.place), 40), 8, Color(1, 0.93, 0.8))
 		lbl.position = Vector2(r.x * CELL + 6, r.y * CELL + 4)
 		things.add_child(lbl)
 
@@ -168,7 +167,7 @@ func _build() -> void:
 			node.position = _px(placed.cells[i])
 			things.add_child(node)
 			if i == 0:
-				var lbl := _label(ContinuumApi.safe_text(t.get("name", t.id), 28), 6, Color(1, 1, 1, 0.9))
+				var lbl := _label(ContinuumRecords.safe_text(t.get("name", t.id), 28), 6, Color(1, 1, 1, 0.9))
 				lbl.position = node.position + Vector2(-40, 8)
 				lbl.size.x = 80
 				lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -206,7 +205,7 @@ func _build() -> void:
 			out_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			things.add_child(out_lbl)
 		elif door.has("link"):
-			var lbl := _label(ContinuumApi.safe_text(door.link.get("description", "Another world"), 32) + " (another world)", 6, Color(0.7, 0.9, 1))
+			var lbl := _label(ContinuumRecords.safe_text(door.link.get("description", "Another world"), 32) + " (another world)", 6, Color(0.7, 0.9, 1))
 			lbl.position = pos + Vector2(-50, 6)
 			lbl.size.x = 100
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -195,18 +195,10 @@ func validate_record(rec) -> PackedStringArray:
 	return errs
 
 
-## Build a record envelope around your game's own body. `parent` is what it was made from
-## (`sui:0x…`, `walrus:<blobId>`, `game/kind:id`), or "" for an original.
-## `author` is a pseudonymous handle, never a raw player ID (docs/content.md).
-func make_record(game: String, kind: String, id: String, name: String, author: String, body, parent := "") -> Dictionary:
-	var origin := {"author": author, "game": game}
-	if parent != "":
-		origin["parent"] = parent
-	return {
-		"schema": SCHEMA, "game": game, "kind": kind, "id": id, "name": name,
-		"origin": origin, "body": body, "assets": {},
-		"published": Time.get_datetime_string_from_system(true) + "Z",
-	}
+## Build a record envelope around your game's own body (see ContinuumRecords.make_record, which works
+## without the plugin). `parent` "" means an original (written as null). `license`: an SPDX id, or "".
+func make_record(game: String, kind: String, id: String, name: String, author: String, body, parent := "", license := "", supersedes := "", credit: Array = []) -> Dictionary:
+	return ContinuumRecords.make_record(game, kind, id, name, author, body, parent, license, supersedes, credit)
 
 
 ## Store a record on Walrus (testnet) and return {ok, blob_id, ref: "walrus:…"}.
@@ -234,18 +226,9 @@ func publish(record: Dictionary, epochs := 53) -> Dictionary:
 	return {"ok": true, "blob_id": blob, "ref": "walrus:" + blob}
 
 
-## Player-written text, made safe to show: control characters removed, BBCode brackets
-## escaped, length capped. Use it for names, blurbs and tips from other people's records.
+## Player-written text, made safe to show (ContinuumRecords.safe_text, also usable without the plugin).
 static func safe_text(s, max_len := 80) -> String:
-	var t := String(s) if s != null else ""
-	var clean := ""
-	for c in t:
-		if c.unicode_at(0) >= 32:
-			clean += c
-	clean = clean.replace("[", "[lb]").strip_edges()
-	if clean.length() > max_len:
-		clean = clean.substr(0, max_len - 1) + "…"
-	return clean
+	return ContinuumRecords.safe_text(s, max_len)
 
 
 # ---------------------------------------------------------------- plumbing

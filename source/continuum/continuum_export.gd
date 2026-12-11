@@ -3,7 +3,6 @@ extends RefCounted
 ## Kit items → Continuum `thing` records (docs/content.md#thing). Text only: no
 ## picture, because the item art comes from a third-party asset pack.
 
-const ContinuumApi := preload("res://addons/continuum/continuum.gd")
 const GAME := "godot-tiny-mmo"
 
 
@@ -35,8 +34,5 @@ static func item_record(item: Item, author: String, exporter: String, license :=
 		"description": desc,
 		"components": {"holdable": {"value": item.holdable}},
 	}
-	var rec: Dictionary = ContinuumApi.new().make_record(GAME, "thing", slug(name), name, author,
-		{"vocab": "continuum.vocab/0", "rating": "everyone", "thing": thing})
-	rec.origin["parent"] = null
-	rec["license"] = license
-	return rec
+	return ContinuumRecords.make_record(GAME, "thing", slug(name), name, author,
+		{"vocab": "continuum.vocab/0", "rating": "everyone", "thing": thing}, "", license)

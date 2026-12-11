@@ -51,12 +51,12 @@ static func check_envelope(e, list: Dictionary, last_n: int = -1) -> Dictionary:
 	for s in list.get("servers", []):
 		if typeof(s) == TYPE_DICTIONARY and s.get("name") == e.from:
 			found = true
-			key = ContinuumTakeout.b64url(str(s.get("key", "")))
+			key = b64url_decode(str(s.get("key", "")))
 			break
 	if not found:
 		return {"ok": false, "error": "unknown-server"}
 	var n := int(e.n)
-	var sig := ContinuumTakeout.b64url(e.sig)
+	var sig := b64url_decode(str(e.sig))
 	if key.size() != 32 or sig.size() != 64 or not ContinuumEd25519.verify(message(e.place, e.from, n, e.at, e.body).to_utf8_buffer(), sig, key):
 		return {"ok": false, "error": "bad-signature"}
 	if n <= last_n:
@@ -101,9 +101,48 @@ static func visitor_rules(v) -> Array:
 	return out.slice(0, VISITOR_VERBS)
 
 
-## base64url without padding (keys and signatures). Decode: ContinuumTakeout.b64url.
+## base64url without padding (keys and signatures).
 static func b64url_encode(raw: PackedByteArray) -> String:
 	return Marshalls.raw_to_base64(raw).replace("+", "-").replace("/", "_").replace("=", "")
+
+
+## Decode base64url (padding optional). Empty on bad input. (ContinuumTakeout.b64url is the same function.)
+static func b64url_decode(s: String) -> PackedByteArray:
+	if not _match(s, "^[A-Za-z0-9_-]*={0,2}$"):
+		return PackedByteArray()
+	var t := s.trim_suffix("=").trim_suffix("=").replace("-", "+").replace("_", "/")
+	if t.length() % 4 == 1:
+		return PackedByteArray()
+	while t.length() % 4 != 0:
+		t += "="
+	return Marshalls.base64_to_raw(t)
+
+
+## A new server key: {name, seed, key}, the same JSON as `node packages/relay/bin/game-server.ts --keygen`.
+## Keep `seed` secret (server config only); put {name, key} in the place list.
+static func new_key(name: String) -> Dictionary:
+	var seed := Crypto.new().generate_random_bytes(32)
+	return {"name": name, "seed": b64url_encode(seed), "key": b64url_encode(ContinuumEd25519.public_key(seed))}
+
+
+## new_key written to `dir` (default user://, outside the project, never exported) as continuum-<name>-<time>.key.
+## Returns {path, name, key}, or {} if it couldn't write. The editor menu (Project > Tools) uses this.
+static func write_new_key(name: String, dir := "user://") -> Dictionary:
+	var slug := RegEx.create_from_string("[^a-z0-9-]+").sub(name.to_lower(), "-", true).trim_prefix("-").trim_suffix("-").left(64)
+	var k := new_key(slug if _match(slug, _NAME) else "my-game")
+	var path := dir.path_join("continuum-%s-%d.key" % [k.name, Time.get_unix_time_from_system()])
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return {}
+	f.store_string(JSON.stringify(k))
+	f.close()
+	return {"path": path, "name": k.name, "key": k.key}
+
+
+## The seed from a key file ({"seed": "<base64url>"}, as new_key or the Node keygen write). Empty if unreadable.
+static func read_key_file(path: String) -> String:
+	var k = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return str(k.seed) if typeof(k) == TYPE_DICTIONARY and typeof(k.get("seed")) == TYPE_STRING else ""
 
 
 static func _is_count(v) -> bool:

@@ -548,6 +548,33 @@ func _str(o: Dictionary, key: String, path: String, required := false, max_len :
 	return v
 
 
+## Draft 0011: origin.credit, a list of who or what to credit (shown, never proof).
+const CREDIT_ENTRIES := 16
+const CREDIT_NAME := 120
+const CREDIT_ROLE := 40
+const CREDIT_LINK := 256
+const P_CREDIT_LINK := "^(walrus:[A-Za-z0-9_-]{43}|sui:0x[0-9a-fA-F]{1,64}|https://\\S+|[a-z0-9][a-z0-9-]{0,63}/[a-z0-9][a-z0-9-]{0,63}:\\S+)$"
+
+
+func _credit(v) -> void:
+	if typeof(v) != TYPE_ARRAY:
+		_err("$.origin.credit", "must be a list of {name, role?, link?, game?}")
+		return
+	if v.size() > CREDIT_ENTRIES:
+		_err("$.origin.credit", "more than %d entries" % CREDIT_ENTRIES)
+	for i in v.size():
+		var p := "$.origin.credit[%d]" % i
+		if typeof(v[i]) != TYPE_DICTIONARY:
+			_err(p, "must be an object {name, role?, link?, game?}")
+			continue
+		_str(v[i], "name", p, true, CREDIT_NAME)
+		_str(v[i], "role", p, false, CREDIT_ROLE)
+		var link = _str(v[i], "link", p, false, CREDIT_LINK)
+		if link != null and not _m(link, P_CREDIT_LINK):
+			_err(p + ".link", "must be a record reference (walrus:, sui:, game/kind:id) or an https:// link")
+		_str(v[i], "game", p, false, 0, P_SLUG)
+
+
 func _description(o: Dictionary, path: String) -> void:
 	_str(o, "description", path, true, DESCRIPTION)
 
@@ -742,6 +769,8 @@ func _envelope(r: Dictionary, kind: String) -> void:
 		elif typeof(o.parent) == TYPE_STRING and (o.parent.is_empty() or _len16(o.parent) > REF):
 			_err("$.origin.parent", "must be a reference of 1 to %d characters" % REF)
 		_str(o, "game", "$.origin", true, 0, P_SLUG)
+		if o.has("credit"):
+			_credit(o.credit)
 		if o.has("supersedes"):
 			var s = o.supersedes
 			if typeof(s) != TYPE_STRING or s.is_empty():

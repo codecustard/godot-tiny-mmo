@@ -10,6 +10,8 @@ if r.ok:
 
 Install: copy this folder to `res://addons/continuum/` and enable **Continuum** under Project Settings → Plugins.
 
-Game servers can also join a shared place (server mode): `ContinuumServer` and `ContinuumEd25519.sign`, pure GDScript; see `godot/examples/shared_place_server.gd`.
+Static helpers that work without enabling the plugin: `ContinuumRecords` (make_record, safe_text), `ContinuumLayout` (lay a world out on a grid), `ContinuumValidate` (world, thing, chunk, envelope checks).
+
+Game servers can also join a shared place (server mode): add a `ContinuumServerLink` node (connect, sign on its own thread, reconnect, signals for visitors), pure GDScript; see `godot/examples/shared_place_server.gd` and docs/godot.md. Server keys: Project > Tools > Continuum: new server key, or `ContinuumServer.new_key`.
 
 Full guide: [docs/godot.md](https://github.com/codecustard/continuum/blob/main/docs/godot.md). License: MIT.
