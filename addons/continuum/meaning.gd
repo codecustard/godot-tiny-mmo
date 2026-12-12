@@ -44,6 +44,7 @@ static func _index(lists: Dictionary) -> Dictionary:
 static var _setting_of := {}
 static var _adj_of := {}
 static var _size_of := {}
+static var _noun_size := {}
 
 
 static func _ready_maps() -> void:
@@ -51,6 +52,17 @@ static func _ready_maps() -> void:
 		_setting_of = _index(_MD.DATA.settings)
 		_adj_of = _index(_MD.DATA.adjectives)
 		_size_of = _index(_MD.DATA.sizes)
+		_noun_size = _index(_MD.DATA.get("size_by_noun", {}))
+
+
+## The usual size of the first noun we know ("golem" large, "rat" small), singular or plural.
+static func _noun_size_of(ws: Array):
+	for w in ws:
+		if _noun_size.has(w):
+			return _noun_size[w]
+		if w.ends_with("s") and _noun_size.has(w.left(-1)):
+			return _noun_size[w.left(-1)]
+	return null
 
 
 static func _container(ws: Array):
@@ -188,9 +200,14 @@ static func of(item, world = null) -> Dictionary:
 	elif thing and typeof(comp) == TYPE_DICTIONARY and _size_from_component(comp.get("size")) != null:
 		size_class = _size_from_component(comp.get("size"))
 	else:
-		# a size word before another word is an adjective ("giant rat"): one step from the usual size;
-		# as the last word ("a giant") it is the size itself. Name first, then description.
-		var base = D.size_by_like[like] if like != null and D.size_by_like.has(like) else null
+		# the usual size: of a noun we know ("golem" large, "rat" small), else of its like. A size word before
+		# another word is an adjective ("giant rat"): its size, kept within one step of the usual size; as the last
+		# word ("a giant") it is the size itself. Name first, then description.
+		var base = _noun_size_of(N)
+		if base == null:
+			base = _noun_size_of(Dw)
+		if base == null:
+			base = D.size_by_like[like] if like != null and D.size_by_like.has(like) else null
 		var order: Array = D.size_order
 		for L in [N, Dw]:
 			var i := -1
@@ -204,8 +221,8 @@ static func of(item, world = null) -> Dictionary:
 			if i == L.size() - 1:
 				size_class = own
 			else:
-				var step := signi(order.find(own) - order.find("medium"))
-				size_class = order[clampi(order.find(base if base != null else "medium") + step, 0, order.size() - 1)]
+				var b := order.find(base if base != null else "medium")
+				size_class = order[clampi(order.find(own), b - 1, b + 1)]
 			break
 		if size_class == null:
 			size_class = base

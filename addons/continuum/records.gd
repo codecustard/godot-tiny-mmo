@@ -31,13 +31,14 @@ static func make_record(game: String, kind: String, id: String, name: String, au
 
 ## Player-written text, made safe to show: control characters removed, BBCode brackets
 ## escaped, length capped. Use it for names, blurbs and tips from other people's records.
-static func safe_text(s, max_len := 80) -> String:
+## bbcode: escape "[" for RichTextLabel (default). For a plain Label or Label3D pass false: nothing to escape there.
+static func safe_text(s, max_len := 80, bbcode := true) -> String:
 	var t := String(s) if s != null else ""
 	var clean := ""
 	for c in t:
 		if c.unicode_at(0) >= 32:
 			clean += c
-	clean = clean.replace("[", "[lb]").strip_edges()
+	clean = (clean.replace("[", "[lb]") if bbcode else clean).strip_edges()
 	if clean.length() > max_len:
 		clean = clean.substr(0, max_len - 1) + "…"
 	return clean

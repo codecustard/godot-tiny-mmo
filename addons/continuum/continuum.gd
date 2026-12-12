@@ -227,8 +227,8 @@ func publish(record: Dictionary, epochs := 53) -> Dictionary:
 
 
 ## Player-written text, made safe to show (ContinuumRecords.safe_text, also usable without the plugin).
-static func safe_text(s, max_len := 80) -> String:
-	return ContinuumRecords.safe_text(s, max_len)
+static func safe_text(s, max_len := 80, bbcode := true) -> String:
+	return ContinuumRecords.safe_text(s, max_len, bbcode)
 
 
 # ---------------------------------------------------------------- plumbing

@@ -149,3 +149,96 @@ static func _is_count(v) -> bool:
 	if typeof(v) == TYPE_INT:
 		return v >= 0
 	return typeof(v) == TYPE_FLOAT and is_finite(v) and floor(v) == v and v >= 0 and v <= 9007199254740991.0
+
+
+## 0010 amendment: a `join` is fresh only for its connection. The relay sends {t: "hello", nonce} on connect;
+## the join body carries that nonce and the envelope's `at` is within JOIN_WINDOW_S of the relay's clock.
+const JOIN_WINDOW_S := 60
+
+
+## The join body a server signs: its visitor verbs and the relay's nonce for this connection ("" = none, old relays).
+static func join_body(visitors: Array, nonce := "") -> Dictionary:
+	var b := {"t": "join", "visitors": visitors}
+	if nonce != "":
+		b["nonce"] = nonce
+	return b
+
+
+## Seconds since 1970 for an RFC 3339 time, or NAN if it isn't one.
+static func unix_time(at) -> float:
+	if typeof(at) != TYPE_STRING or not _match(at, _RFC3339):
+		return NAN
+	var s: String = at
+	var off := 0
+	if not s.ends_with("Z"):
+		var sign := 1 if s[s.length() - 6] == "+" else -1
+		off = sign * (int(s.substr(s.length() - 5, 2)) * 3600 + int(s.substr(s.length() - 2, 2)) * 60)
+	var base := s.substr(0, 19)
+	var frac := 0.0
+	var dot := s.find(".")
+	if dot == 19:
+		var digits := ""
+		var k := 20
+		while k < s.length() and s[k] >= "0" and s[k] <= "9":
+			digits += s[k]
+			k += 1
+		frac = float("0." + digits)
+	return float(Time.get_unix_time_from_datetime_string(base)) + frac - off
+
+
+## Relay side: is this join for this connection, now? {ok: true} or {ok: false, error: "stale-join"}.
+## `legacy` accepts a join with no nonce at all (servers from before the amendment).
+static func check_join(body, at, nonce: String, now_unix: float, legacy := false) -> Dictionary:
+	if typeof(body) == TYPE_DICTIONARY and not body.has("nonce") and legacy:
+		return {"ok": true}
+	var t := unix_time(at)
+	if typeof(body) != TYPE_DICTIONARY or typeof(body.get("nonce")) != TYPE_STRING or body.nonce != nonce or is_nan(t) or absf(now_unix - t) > JOIN_WINDOW_S:
+		return {"ok": false, "error": "stale-join"}
+	return {"ok": true}
+
+
+## Can your game step through this door link, or should it draw a sign? True only if the link has `world` and
+## `door` and your game declared it can open that world: `opens` lists exact world refs, "<game>/*" (any world of
+## that game), "walrus:*", "sui:*", or "*". Nothing declared: false, so draw the door as a sign.
+static func can_travel(link, opens: Array = []) -> bool:
+	if typeof(link) != TYPE_DICTIONARY or typeof(link.get("world")) != TYPE_STRING or typeof(link.get("door")) != TYPE_STRING:
+		return false
+	var w: String = link.world
+	if w == "" or link.door == "":
+		return false
+	var game := ""
+	var gi := w.find("/world:")
+	if gi > 0 and _match(w.substr(0, gi), _NAME):
+		game = w.substr(0, gi)
+	var scheme := ""
+	if w.begins_with("walrus:"):
+		scheme = "walrus"
+	elif w.begins_with("sui:"):
+		scheme = "sui"
+	for o in opens:
+		if o == "*" or o == w or (game != "" and o == game + "/*") or (scheme != "" and o == scheme + ":*"):
+			return true
+	return false
+
+
+## Where to show a visitor that entered before its first move (place null): the first unlinked door in the
+## world's start place, else the first unlinked door, else the start place at (0.5, 0.9). {} if no world.
+## For a link: link.spawn_room = s.place; link.spawn_at = s.at.
+static func spawn_spot(world) -> Dictionary:
+	if typeof(world) != TYPE_DICTIONARY or typeof(world.get("body")) != TYPE_DICTIONARY:
+		return {}
+	var b: Dictionary = world.body
+	if typeof(b.get("start")) != TYPE_STRING:
+		return {}
+	var pick = null
+	for d in b.get("doors", []):
+		if typeof(d) == TYPE_DICTIONARY and typeof(d.get("place")) == TYPE_STRING and not d.has("link"):
+			if d.place == b.start:
+				pick = d
+				break
+			if pick == null:
+				pick = d
+	if pick == null:
+		return {"place": b.start, "at": Vector2(0.5, 0.9)}
+	var a = pick.get("at")
+	return {"place": pick.place, "at": Vector2(float(a.x), float(a.y)) if typeof(a) == TYPE_DICTIONARY and a.has("x") and a.has("y") else Vector2(0.5, 0.9)}

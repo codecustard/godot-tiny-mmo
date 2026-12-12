@@ -48,6 +48,9 @@ func setup(z: ContinuumZone, cfg: Dictionary, slots: Array) -> bool:
 		return false
 	link = ContinuumServerLink.new()
 	link.name = "Link"
+	link.heartbeat = 5.0        # a frozen relay is noticed in ~10 s, not never
+	link.join_timeout = 10.0
+	link.bbcode_handles = false  # handles go into a plain Label
 	add_child(link)
 	link.welcome.connect(func(m): _log("in %s with %s" % [link.place, ", ".join(PackedStringArray(m.get("servers", [])))]))
 	link.entered.connect(_visitor_enter)
@@ -55,7 +58,7 @@ func setup(z: ContinuumZone, cfg: Dictionary, slots: Array) -> bool:
 	link.exited.connect(func(m): _visitor_exit(str(m.get("player", ""))))
 	link.acted.connect(_visitor_act)
 	link.relay_error.connect(func(m): _log("relay says %s" % str(m.get("error")).left(80)))
-	link.disconnected.connect(_on_disconnected)
+	link.disconnected.connect(func(code): _log("relay lost (%d); the link reconnects" % code))
 	var place_ref := "%s/world:%s" % [z.world.game, z.world.id]
 	if not link.start(cfg.relay, place_ref, NAME, cfg.seed, VISITOR_VERBS):
 		return false
@@ -160,12 +163,6 @@ func _visitor_act(m: Dictionary) -> void:
 		return
 	zone.replicated_props_container.queue_op_by_node(_slots[_visitors[who].slot], "rp_act", [str(m.verb)])
 	_log("%s: %s" % [who.left(40), m.verb])
-
-
-func _on_disconnected(code: int) -> void:
-	_log("relay closed (%d); the link reconnects" % code)
-	for who in _visitors.keys():
-		_visitor_exit(who)
 
 
 func _mark(s: ContinuumVisitor, path: String, value: Variant) -> void:
