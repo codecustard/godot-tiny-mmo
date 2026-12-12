@@ -9,7 +9,17 @@ extends Map
 ##
 ## Text in the record is other people's writing: shown escaped and capped, never run.
 
-const TILESET := preload("res://source/common/gameplay/maps/tilesets/dungeon_tileset.tres")
+const TS := "res://source/common/gameplay/maps/tilesets/"
+## The kit's own tilesets per ContinuumMeaning setting: floor tiles (picked at random by cell,
+## same on server and client) and a wall tile that carries collision. Water: the kit has no
+## water tileset, so it uses the forest ground with a blue tint. `unknown`/`sky`: the old default.
+const SKINS := {
+	"outdoor": {"floor": [TS + "forest_tileset.tres", 0, [Vector2i(1, 15), Vector2i(3, 15), Vector2i(1, 16), Vector2i(3, 16)]], "wall": [TS + "forest_tileset.tres", 0, Vector2i(11, 2)]},
+	"indoor": {"floor": [TS + "buildings_inside_tileset.tres", 2, [Vector2i(7, 22)]], "wall": [TS + "castle.tres", 1, Vector2i(2, 0)]},
+	"underground": {"floor": [TS + "mining_cave_tileset.tres", 0, [Vector2i(8, 15)]], "wall": [TS + "mining_cave_tileset.tres", 0, Vector2i(2, 0)]},
+	"water": {"floor": [TS + "forest_tileset.tres", 0, [Vector2i(1, 15)]], "wall": [TS + "forest_tileset.tres", 0, Vector2i(11, 2)], "tint": Color(0.2, 0.45, 0.8, 0.45)},
+	"unknown": {"floor": [TS + "dungeon_tileset.tres", 0, [Vector2i(7, 1)]], "wall": [TS + "dungeon_tileset.tres", 0, Vector2i(1, 0)]},
+}
 const WARPER := preload("res://source/common/gameplay/maps/components/interaction_areas/warper/warper.tscn")
 const PROPS := preload("res://assets/sprites/environment/dungeon_prison/props.png")
 const DPROPS := preload("res://assets/sprites/environment/dungeon_prison/dungeon_tiles.png")
@@ -20,8 +30,6 @@ const PICKAXE_ITEM := "res://source/common/gameplay/items/weapons/tools/pickaxe.
 
 ## One layout cell = one 16 px tile.
 const CELL := 16
-const FLOOR_TILE := Vector2i(7, 1)
-const WALL_TILE := Vector2i(1, 0)
 ## Half-width of the corridor drawn along each layout path, in cells.
 const CORRIDOR := 1
 
@@ -100,16 +108,21 @@ func _build() -> void:
 		map_background_color = Color.html(palette[0]).darkened(0.6)
 	var warm := Color.html(palette[2]) if palette.size() > 2 else Color(0.95, 0.72, 0.29)
 
-	# Floor: every place square plus a corridor along every path.
-	var floor_layer := TileMapLayer.new()
-	floor_layer.name = "Floor"
-	floor_layer.tile_set = TILESET
-	floor_layer.z_index = -10
+	# What each place says it is (shared reading: ContinuumMeaning), then the kit's closest look.
+	var meaning := {}
+	for p in world.body.places:
+		meaning[p.id] = ContinuumMeaning.of(p, world)
+	var rect := {}
+	for r in world_layout.places:
+		rect[r.place] = r
+
+	# Floor: every place square plus a corridor along every path. Each cell takes the setting of
+	# its place; corridor cells take the setting of the nearer end.
 	var walk := {}
 	for r in world_layout.places:
 		for x in range(r.x, r.x + r.w):
 			for y in range(r.y, r.y + r.h):
-				walk[Vector2i(x, y)] = true
+				walk[Vector2i(x, y)] = _skin_of(meaning[r.place])
 	for p in world_layout.paths:
 		var pts: Array = p.points
 		for i in range(pts.size() - 1):
@@ -118,26 +131,44 @@ func _build() -> void:
 			var step := (b - a).sign()
 			var c := a
 			while true:
+				var near: String = p.from if _dist(c, rect[p.from]) <= _dist(c, rect[p.to]) else p.to
 				for ox in range(-CORRIDOR, CORRIDOR + 1):
 					for oy in range(-CORRIDOR, CORRIDOR + 1):
-						walk[c + Vector2i(ox, oy)] = true
+						if not walk.has(c + Vector2i(ox, oy)):
+							walk[c + Vector2i(ox, oy)] = _skin_of(meaning[near])
 				if c == b:
 					break
 				c += step
+	var floors := {}
+	var walls := {}
 	for cell in walk:
-		floor_layer.set_cell(cell, 0, FLOOR_TILE)
-	add_child(floor_layer)
-
-	# Walls: a solid ring around the walkable cells (the tile carries collision).
-	var walls := TileMapLayer.new()
-	walls.name = "Walls"
-	walls.tile_set = TILESET
-	for cell in walk:
+		var skin: String = walk[cell]
+		var f: Array = SKINS[skin].floor
+		_layer(floors, "Floor", f[0], -10).set_cell(cell, f[1], f[2][absi(hash(cell)) % f[2].size()])
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
 			var n: Vector2i = cell + d
 			if not walk.has(n):
-				walls.set_cell(n, 0, WALL_TILE)
-	add_child(walls)
+				var w: Array = SKINS[skin].wall
+				_layer(walls, "Walls", w[0], 0).set_cell(n, w[1], w[2])
+
+	# Light: dark when the place says it isn't lit, night tint when it says night, water tint.
+	for r in world_layout.places:
+		var m: Dictionary = meaning[r.place]
+		var tints: Array = []
+		if SKINS[_skin_of(m)].has("tint"):
+			tints.append(SKINS[_skin_of(m)].tint)
+		if m.lit == false:
+			tints.append(Color(0, 0, 0, 0.5))
+		if m.night:
+			tints.append(Color(0.1, 0.15, 0.4, 0.35))
+		for t in tints:
+			var shade := ColorRect.new()
+			shade.color = t
+			shade.position = Vector2(r.x * CELL, r.y * CELL)
+			shade.size = Vector2(r.w * CELL, r.h * CELL)
+			shade.z_index = -9
+			shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(shade)
 
 	var things := Node2D.new()
 	things.name = "ContinuumThings"
@@ -217,6 +248,42 @@ func _build() -> void:
 	camera_limit_top = (bnd.y - 2) * CELL
 	camera_limit_right = (bnd.x + bnd.w + 2) * CELL
 	camera_limit_bottom = (bnd.y + bnd.h + 2) * CELL
+
+
+## The kit's skin for a meaning: its setting if the kit has a look for it, else the default.
+static func _skin_of(m: Dictionary) -> String:
+	return m.setting if SKINS.has(m.setting) else "unknown"
+
+
+func _dist(c: Vector2i, r: Dictionary) -> float:
+	return Vector2(c).distance_to(Vector2(r.x + r.w / 2.0, r.y + r.h / 2.0))
+
+
+func _layer(cache: Dictionary, base: String, ts_path: String, z: int) -> TileMapLayer:
+	if not cache.has(ts_path):
+		var l := TileMapLayer.new()
+		l.name = "%s_%s" % [base, ts_path.get_file().get_basename()]
+		l.tile_set = load(ts_path)
+		l.z_index = z
+		add_child(l)
+		cache[ts_path] = l
+	return cache[ts_path]
+
+
+## What this zone understood about each place, as a meaning note (evals/meaning/check.ts).
+func meaning_notes() -> Array:
+	var out: Array = []
+	for p in world.body.places:
+		out.append({"name": p.id, "note": note_of(ContinuumMeaning.of(p, world))})
+	return out
+
+
+## A meaning note: the fields the zone acts on, from the shared reading.
+static func note_of(m: Dictionary) -> Dictionary:
+	var n := {"setting": m.setting, "lit": m.lit, "night": m.night, "props": m.props, "like": m.like, "size_class": m.size_class}
+	if m.has("suggests"):
+		n["suggests"] = m.suggests
+	return n
 
 
 ## The kit's closest prop for a thing: its core noun (`as`), then its name for variety.

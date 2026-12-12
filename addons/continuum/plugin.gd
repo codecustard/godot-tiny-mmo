@@ -4,6 +4,8 @@ extends EditorPlugin
 const AUTOLOAD := "Continuum"
 const KEY_MENU := "Continuum: new server key"
 
+var _dock: Control
+
 
 func _enable_plugin() -> void:
 	add_autoload_singleton(AUTOLOAD, "res://addons/continuum/continuum.gd")
@@ -15,10 +17,16 @@ func _disable_plugin() -> void:
 
 func _enter_tree() -> void:
 	add_tool_menu_item(KEY_MENU, _new_key)
+	# the Continuum dock: search records, see license and credit, add one to this project (panel.gd)
+	_dock = preload("res://addons/continuum/panel.gd").new()
+	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _dock)
 
 
 func _exit_tree() -> void:
 	remove_tool_menu_item(KEY_MENU)
+	if _dock:
+		remove_control_from_docks(_dock)
+		_dock.queue_free()
 
 
 ## Project > Tools > "Continuum: new server key": writes a key file outside the project (user://, never

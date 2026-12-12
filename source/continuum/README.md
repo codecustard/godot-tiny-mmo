@@ -3,6 +3,8 @@
 Uses the addon's `ContinuumLayout`, `ContinuumRecords` and `ContinuumServerLink`. Loads a [Continuum](https://github.com/codecustard/continuum) world as a zone and exports kit items as Continuum `thing` records. The addon in `addons/continuum/` is an unchanged copy (MIT); it isn't enabled as a plugin, only its static classes are used.
 
 - `continuum_zone.gd`: a `Map` built at load time from a baked world record. Same build on server and client.
+- Each place's look comes from `ContinuumMeaning`: outdoor → forest grass, indoor → buildings-inside floor + castle walls, underground → mining-cave, water → forest grass with a blue tint (the kit has no water tiles), unknown → dungeon. Dark when not lit, blue tint at night.
+- `tools/meaning_notes.tscn --cases=<continuum>/conformance/cases/meaning.json --out=<dir>`: what the zone understood, for `evals/meaning/check.ts`.
 - `lantern_mine.tscn` + `instance_collection/continuum/lantern_mine.tres`: the Lantern Mine zone. The portal to it is in `jail_room.tscn`.
 - `continuum_export.gd`, `tools/export_item.tscn`: kit `Item` → `thing` record (`exports/wooden-pickaxe.thing.json`).
 - `tests/test_layout.tscn`: layout conformance (5 cases).
